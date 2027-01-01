@@ -1,154 +1,511 @@
 <!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="CGPA Planner">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>CGPA and CWA Planner</title>
+<title>CGPA &amp; CWA Planner</title>
 <style>
-:root{--bg:#f4f6f5;--card:#fff;--ink:#17201c;--mut:#5d6b64;--line:#d8dfdb;--acc:#0b6b4f}
-@media(prefers-color-scheme:dark){:root{--bg:#101513;--card:#1a211e;--ink:#eaf0ed;--mut:#9aaaa2;--line:#2e3a35;--acc:#4cc39a}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-main{max-width:560px;margin:auto;padding:16px}h1{font-size:1.4rem;margin:4px 0 12px}h2{font-size:1.05rem;margin:0 0 10px}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
-label{display:block;font-size:.85rem;color:var(--mut);margin-bottom:8px}
-input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%;min-width:0}
-button{cursor:pointer;color:var(--acc);font-weight:600}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.row{display:grid;grid-template-columns:1fr 64px 84px 42px;gap:6px;margin-bottom:6px}
-.big{font-size:2rem;font-weight:700;color:var(--acc)}.mut{color:var(--mut);font-size:.85rem}
-summary{cursor:pointer;font-weight:600}
-</style></head><body><main>
-<h1>CGPA &amp; CWA Planner</h1>
-<section><label>Your university<select id="sys"></select></label><div class="mut" id="note"></div>
-<div class="two"><label><span id="curL"></span><input id="cur" type="number" step="0.01" min="0" inputmode="decimal"></label>
-<label>Credits completed<input id="done" type="number" min="0" inputmode="numeric"></label></div>
-<div class="mut">Leave both empty if this is your first semester.</div></section>
+:root {
+  --bg: #f1f5f3;
+  --card: #ffffff;
+  --ink: #102019;
+  --mut: #5c7066;
+  --line: #dde6e1;
+  --acc: #0b6b4f;
+  --acc-light: #e3f3ed;
+  --acc-grad: linear-gradient(135deg, #0b6b4f 0%, #12946e 100%);
+  --danger: #d64545;
+  --shadow: 0 4px 16px rgba(11, 107, 79, 0.07);
+  --r: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c1210;
+    --card: #151e1a;
+    --ink: #edf4f0;
+    --mut: #8fa399;
+    --line: #23312b;
+    --acc: #38c996;
+    --acc-light: #163329;
+    --acc-grad: linear-gradient(135deg, #0d5e46 0%, #178c68 100%);
+    --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  padding-bottom: 40px;
+}
+main { max-width: 480px; margin: 0 auto; padding: 14px; }
 
-<section><h2>This semester</h2><div class="row mut"><span>Course</span><span>Credits</span><span>Score %</span><span></span></div>
-<div id="rows"></div><button id="add">+ Add course</button></section>
+/* Top Header */
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  gap: 8px;
+}
+.brand { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+.uni-pill {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 190px;
+  cursor: pointer;
+}
 
-<section aria-live="polite"><h2>Your result</h2><div id="out"></div></section>
+/* Hero Score Card */
+.hero {
+  background: var(--acc-grad);
+  color: #ffffff;
+  border-radius: 20px;
+  padding: 20px;
+  margin-bottom: 14px;
+  box-shadow: 0 10px 26px rgba(11, 107, 79, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  top: -30px; right: -30px;
+  width: 120px; height: 120px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.08);
+  pointer-events: none;
+}
+.hero-label { font-size: 0.8rem; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.hero-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 4px 0 10px; }
+.hero-score { font-size: 2.8rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+.badge {
+  background: rgba(255,255,255,0.2);
+  backdrop-filter: blur(6px);
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hero-sub { font-size: 0.85rem; opacity: 0.9; margin-bottom: 10px; }
+.bar-bg {
+  background: rgba(255,255,255,0.22);
+  height: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+}
+.bar-fill {
+  background: #ffffff;
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  transition: width 0.35s ease;
+}
 
-<section><h2>How many As and Bs do I need?</h2>
-<label>Class I want<select id="target"></select></label>
-<div class="two"><label>Courses left (after those above)<input id="n" type="number" min="1" value="10" inputmode="numeric"></label>
-<label>Credits per course<input id="cr" type="number" min="1" value="3" inputmode="numeric"></label></div>
-<div class="two" id="expect"><label>Your usual A score<input id="sa" type="number" value="75"></label><label>Your usual B score<input id="sb" type="number" value="65"></label></div>
-<div class="two" id="pts"><label>Points for an A<input id="pa" type="number" step="0.1"></label><label>Points for a B<input id="pb" type="number" step="0.1"></label></div>
-<div id="plan" aria-live="polite"></div></section>
+/* Tab Switcher */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 4px;
+  margin-bottom: 14px;
+  gap: 4px;
+}
+.tab {
+  border: 0;
+  background: transparent;
+  color: var(--mut);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 9px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.tab.active {
+  background: var(--acc-light);
+  color: var(--acc);
+}
 
-<section><details><summary>Grading rules (edit to match your school)</summary><label id="scaleL" style="margin-top:10px">Grade scale as lowest score:points<input id="scale"></label><div id="cuts" style="margin-top:10px"></div></details></section>
+/* Cards & Inputs */
+.panel { display: none; }
+.panel.active { display: block; animation: fade 0.2s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow);
+}
+.card h2 {
+  font-size: 0.95rem;
+  margin: 0 0 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--mut); margin-bottom: 10px; }
+label:last-child { margin-bottom: 0; }
+input, select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 11px;
+  width: 100%;
+  margin-top: 4px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+input:focus, select:focus {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px var(--acc-light);
+}
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hint { font-size: 0.78rem; color: var(--mut); margin-top: 6px; }
+
+/* Course Rows */
+.row-head {
+  display: grid;
+  grid-template-columns: 1fr 64px 72px 34px;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+  padding: 0 2px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr 64px 72px 34px;
+  gap: 6px;
+  margin-bottom: 8px;
+  align-items: center;
+}
+.row input { margin-top: 0; padding: 9px 8px; font-size: 0.9rem; }
+.del {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--danger);
+  border-radius: 10px;
+  height: 38px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.btn {
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--acc-light);
+  color: var(--acc);
+  margin-top: 4px;
+}
+.btn:active { transform: scale(0.98); }
+
+/* Planner Result Box */
+.plan-box {
+  background: var(--acc-light);
+  border-radius: 14px;
+  padding: 16px;
+  margin-top: 12px;
+  text-align: center;
+}
+.plan-big { font-size: 1.9rem; font-weight: 800; color: var(--acc); line-height: 1.15; margin: 4px 0; }
+.plan-text { font-size: 0.88rem; color: var(--ink); margin: 0 0 6px; }
+.plan-mut { font-size: 0.78rem; color: var(--mut); }
+.warn { background: #fff3cd; color: #7a5200; border-radius: 10px; padding: 8px 12px; font-size: 0.82rem; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div class="brand">CGPA Planner</div>
+    <select id="sys" class="uni-pill" aria-label="Select university"></select>
+  </header>
+
+  <section class="hero" aria-live="polite">
+    <div class="hero-label" id="heroLabel">Cumulative CGPA</div>
+    <div class="hero-row">
+      <div class="hero-score" id="heroScore">--</div>
+      <div class="badge" id="heroClass">Enter scores</div>
+    </div>
+    <div class="hero-sub" id="heroSub">Add your current CGPA or this semester's courses below.</div>
+    <div class="bar-bg"><div class="bar-fill" id="heroBar"></div></div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="calc">Calculator</button>
+    <button class="tab" data-tab="plan">Target Plan</button>
+    <button class="tab" data-tab="rules">Rules</button>
+  </nav>
+
+  <!-- TAB 1: CALCULATOR -->
+  <div id="tab-calc" class="panel active">
+    <div id="warnBox"></div>
+    <section class="card">
+      <h2>Previous Record</h2>
+      <div class="two">
+        <label><span id="curL">Current CGPA</span>
+          <input id="cur" type="number" step="0.01" min="0" placeholder="e.g. 3.45" inputmode="decimal">
+        </label>
+        <label>Credits completed
+          <input id="done" type="number" min="0" placeholder="e.g. 36" inputmode="numeric">
+        </label>
+      </div>
+      <div class="hint">Leave blank if this is your very first semester.</div>
+    </section>
+
+    <section class="card">
+      <h2>This Semester <span class="hint" id="semSummary" style="margin:0"></span></h2>
+      <div class="row-head"><span>Course</span><span>Credits</span><span>Score %</span><span></span></div>
+      <div id="rows"></div>
+      <button class="btn" id="add">+ Add course</button>
+    </section>
+  </div>
+
+  <!-- TAB 2: TARGET PLANNER -->
+  <div id="tab-plan" class="panel">
+    <section class="card">
+      <h2>How many As &amp; Bs do I need?</h2>
+      <label>Target Class
+        <select id="target"></select>
+      </label>
+      <div class="two">
+        <label>Courses left
+          <input id="n" type="number" min="1" value="10" inputmode="numeric">
+        </label>
+        <label>Credits per course
+          <input id="cr" type="number" min="1" value="3" inputmode="numeric">
+        </label>
+      </div>
+      <div class="two" id="expect">
+        <label>Your usual A score %
+          <input id="sa" type="number" value="75" inputmode="decimal">
+        </label>
+        <label>Your usual B score %
+          <input id="sb" type="number" value="65" inputmode="decimal">
+        </label>
+      </div>
+      <div class="two" id="pts">
+        <label>Points for an A
+          <input id="pa" type="number" step="0.1" inputmode="decimal">
+        </label>
+        <label>Points for a B
+          <input id="pb" type="number" step="0.1" inputmode="decimal">
+        </label>
+      </div>
+      <div id="plan" class="plan-box" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <!-- TAB 3: RULES -->
+  <div id="tab-rules" class="panel">
+    <section class="card">
+      <h2>Grading Rules</h2>
+      <div class="hint" id="note" style="margin-bottom:10px"></div>
+      <label id="scaleL">Grade scale (lowest score : points)
+        <input id="scale" placeholder="80:4, 75:3.5, 70:3...">
+      </label>
+      <div id="cuts" style="margin-top:12px"></div>
+    </section>
+  </div>
 </main>
+
 <script>
-const FOUR="80:4, 75:3.5, 70:3, 65:2.5, 60:2, 55:1.5, 50:1";
-const C=(...v)=>["First Class","Second Class Upper","Second Class Lower","Third Class","Pass"].map((n,i)=>[n,v[i]]);
-const W=()=>[["First Class",70],["Second Class Upper",60],["Second Class Lower",50],["Pass",40]];
-const gpa=(label,scale,classes,max=4,a=4,b=3,note="")=>({label,name:"CGPA",max,scale,classes,a,b,note});
-const SYS={
- ucc:gpa("University of Cape Coast (UCC)",FOUR,C(3.6,3,2.5,2,1)),
- ug:gpa("University of Ghana (UG)",FOUR+", 45:0.5",C(3.6,3,2,1.5,1),4,4,3,"UG may weight each level differently for the final class. This app weights by credits only."),
- uew:gpa("University of Education, Winneba (UEW)",FOUR,C(3.5,3,2.5,2,1),4,4,3,"From unofficial guides. Check your handbook."),
- uds:gpa("University for Development Studies (UDS)","80:5, 70:4.5, 65:4, 60:3.5, 55:3, 50:2.5, 45:2, 40:1.5",C(4.5,3.5,2.5,2,1.5),5,4.5,3.5,"From the 2025 UDS handbook. A+ (80 and above) is worth 5, so it can lower the number of As you need."),
- knust:{label:"KNUST",name:"CWA",max:100,classes:W()},
- gpaX:gpa("Other university (CGPA)",FOUR,C(3.6,3,2.5,2,1),4,4,3,"Starting values only. Enter your school's rules under Grading rules below."),
- cwaX:{label:"Other university (CWA)",name:"CWA",max:100,classes:W(),note:"Starting values only. Set your school's class cut-offs under Grading rules below."}};
-const $=id=>document.getElementById(id);
-const isG=()=>S().name=="CGPA";
-const points=s=>{const hit=String(D().scale??S().scale).split(",").map(p=>p.split(":").map(Number)).filter(p=>p.length==2&&p.every(Number.isFinite)).sort((x,y)=>y[0]-x[0]).find(p=>s>=p[0]);return hit?hit[1]:0};
-let st={sys:"ucc",data:{},rows:[["",3,""],["",3,""],["",3,""]],n:10,cr:3,sa:75,sb:65};
-try{Object.assign(st,JSON.parse(localStorage.getItem("gpa2"))||{})}catch(e){}
-const save=()=>{try{localStorage.setItem("gpa2",JSON.stringify(st))}catch(e){}};
-const S=()=>SYS[st.sys], D=()=>st.data[st.sys]??={};
-const cuts=()=>S().classes.map(([n,v],i)=>[n,D().cuts?.[i]??v]);
-const classOf=v=>(cuts().find(c=>v+1e-9>=c[1])||["Below pass"])[0];
+const FOUR = "80:4, 75:3.5, 70:3, 65:2.5, 60:2, 55:1.5, 50:1";
+const C = (...v) => ["First Class","Second Class Upper","Second Class Lower","Third Class","Pass"].map((n,i)=>[n,v[i]]);
+const W = () => [["First Class",70],["Second Class Upper",60],["Second Class Lower",50],["Pass",40]];
+const gpa = (label,scale,classes,max=4,a=4,b=3,note="") => ({label,name:"CGPA",max,scale,classes,a,b,note});
+const SYS = {
+  ucc: gpa("UCC (CGPA)", FOUR, C(3.6,3,2.5,2,1)),
+  ug: gpa("UG (CGPA)", FOUR+", 45:0.5", C(3.6,3,2,1.5,1), 4, 4, 3, "UG may weight each level differently for the final class. This app weights by credits only."),
+  uew: gpa("UEW (CGPA)", FOUR, C(3.5,3,2.5,2,1), 4, 4, 3, "From unofficial guides. Check your handbook."),
+  uds: gpa("UDS (CGPA)", "80:5, 70:4.5, 65:4, 60:3.5, 55:3, 50:2.5, 45:2, 40:1.5", C(4.5,3.5,2.5,2,1.5), 5, 4.5, 3.5, "From the 2025 UDS handbook. A+ (80+) is worth 5.0."),
+  knust: {label:"KNUST (CWA)", name:"CWA", max:100, classes:W()},
+  gpaX: gpa("Other (CGPA)", FOUR, C(3.6,3,2.5,2,1), 4, 4, 3, "Starting values only. Edit below to match your school."),
+  cwaX: {label:"Other (CWA)", name:"CWA", max:100, classes:W(), note:"Starting values only. Edit cut-offs below."}
+};
 
-function drawRows(){
- $("rows").innerHTML="";
- st.rows.forEach((r,i)=>{
-  const d=document.createElement("div");d.className="row";
-  ["text","number","number"].forEach((t,j)=>{
-   const e=document.createElement("input");e.type=t;e.value=r[j];
-   e.setAttribute("aria-label",["Course","Credits","Score"][j]);
-   if(j)e.inputMode="decimal";
-   e.oninput=()=>{r[j]=e.value;calc()};d.append(e)});
-  const x=document.createElement("button");x.textContent="×";x.setAttribute("aria-label","Remove course");
-  x.onclick=()=>{st.rows.splice(i,1);drawRows();calc()};d.append(x);$("rows").append(d)});
+const $ = id => document.getElementById(id);
+const isG = () => S().name === "CGPA";
+const points = s => {
+  const hit = String(D().scale ?? S().scale).split(",")
+    .map(p => p.split(":").map(Number))
+    .filter(p => p.length === 2 && p.every(Number.isFinite))
+    .sort((x,y) => y[0] - x[0])
+    .find(p => s >= p[0]);
+  return hit ? hit[1] : 0;
+};
+
+let st = {sys:"ucc", data:{}, rows:[["",3,""],["",3,""],["",3,""]], n:10, cr:3, sa:75, sb:65};
+try { Object.assign(st, JSON.parse(localStorage.getItem("gpa2")) || {}); } catch(e) {}
+const save = () => { try { localStorage.setItem("gpa2", JSON.stringify(st)); } catch(e) {} };
+const S = () => SYS[st.sys];
+const D = () => st.data[st.sys] ??= {};
+const cuts = () => S().classes.map(([n,v],i) => [n, D().cuts?.[i] ?? v]);
+const classOf = v => (cuts().find(c => v + 1e-9 >= c[1]) || ["Below pass"])[0];
+
+// Tabs
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tab, .panel").forEach(el => el.classList.remove("active"));
+    btn.classList.add("active");
+    $("tab-" + btn.dataset.tab).classList.add("active");
+  };
+});
+
+function drawRows() {
+  $("rows").innerHTML = "";
+  st.rows.forEach((r, i) => {
+    const d = document.createElement("div");
+    d.className = "row";
+    const ph = ["Course", "3", "78"];
+    ["text", "number", "number"].forEach((t, j) => {
+      const e = document.createElement("input");
+      e.type = t; e.value = r[j]; e.placeholder = ph[j];
+      e.setAttribute("aria-label", ["Course","Credits","Score"][j]);
+      if (j) e.inputMode = "decimal";
+      e.oninput = () => { r[j] = e.value; calc(); };
+      d.append(e);
+    });
+    const x = document.createElement("button");
+    x.className = "del"; x.textContent = "×";
+    x.setAttribute("aria-label", "Remove course");
+    x.onclick = () => { st.rows.splice(i, 1); drawRows(); calc(); };
+    d.append(x);
+    $("rows").append(d);
+  });
 }
-function setup(){
- if(!SYS[st.sys])st.sys="ucc";
- $("sys").innerHTML=Object.entries(SYS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("");
- $("sys").value=st.sys;
- $("note").textContent=S().note||"";
- $("pts").style.display=isG()?"":"none";
- $("pa").value=D().a??S().a??"";$("pb").value=D().b??S().b??"";
- $("scaleL").style.display=isG()?"":"none";
- $("scale").value=D().scale??S().scale??"";
- $("curL").textContent="Current "+S().name;
- $("cur").value=D().cur??"";$("done").value=D().done??"";
- ["n","cr","sa","sb"].forEach(k=>$(k).value=st[k]);
- $("expect").style.display=isG()?"none":"";
- $("target").innerHTML=cuts().map((c,i)=>`<option value="${i}">${c[0]}</option>`).join("");
- $("target").value=Math.min(D().target??0,cuts().length-1);
- $("cuts").innerHTML="";
- cuts().forEach(([name,v],i)=>{
-  const l=document.createElement("label");l.textContent=name+" (minimum)";
-  const e=document.createElement("input");e.type="number";e.step="0.01";e.value=v;
-  e.oninput=()=>{(D().cuts??=[])[i]=e.value===""?null:+e.value;calc()};
-  l.append(e);$("cuts").append(l)});
- drawRows();calc();
+
+function setup() {
+  if (!SYS[st.sys]) st.sys = "ucc";
+  $("sys").innerHTML = Object.entries(SYS).map(([k,v]) => `<option value="${k}">${v.label}</option>`).join("");
+  $("sys").value = st.sys;
+  $("note").textContent = S().note || "Values below can be adjusted to match your school handbook.";
+  $("pts").style.display = isG() ? "" : "none";
+  $("pa").value = D().a ?? S().a ?? "";
+  $("pb").value = D().b ?? S().b ?? "";
+  $("scaleL").style.display = isG() ? "" : "none";
+  $("scale").value = D().scale ?? S().scale ?? "";
+  $("curL").textContent = "Current " + S().name;
+  $("cur").value = D().cur ?? "";
+  $("done").value = D().done ?? "";
+  ["n","cr","sa","sb"].forEach(k => $(k).value = st[k]);
+  $("expect").style.display = isG() ? "none" : "";
+  $("target").innerHTML = cuts().map((c,i) => `<option value="${i}">${c[0]} (${c[1]}+)</option>`).join("");
+  $("target").value = Math.min(D().target ?? 0, cuts().length - 1);
+  $("cuts").innerHTML = "";
+  cuts().forEach(([name,v], i) => {
+    const l = document.createElement("label");
+    l.textContent = name + " (minimum)";
+    const e = document.createElement("input");
+    e.type = "number"; e.step = "0.01"; e.value = v;
+    e.oninput = () => { (D().cuts ??= [])[i] = e.value === "" ? null : +e.value; calc(); };
+    l.append(e);
+    $("cuts").append(l);
+  });
+  drawRows();
+  calc();
 }
-function totals(){
- let sc=0,sp=0,bad=false;
- for(const [,c,s] of st.rows){
-  if(s===""||c==="")continue;
-  if(+c<=0||+s<0||+s>100){bad=true;continue}
-  sc+=+c;sp+=+c*(isG()?points(+s):+s)}
- let dc=+D().done||0, cur=D().cur;
- if(cur===undefined||cur===""||dc<=0)dc=0;
- else if(+cur<0||+cur>S().max){bad=true;dc=0}
- return {sc,sp,bad,credits:dc+sc,total:dc*(+cur||0)+sp};
+
+function totals() {
+  let sc = 0, sp = 0, bad = false;
+  for (const [, c, s] of st.rows) {
+    if (s === "" || c === "") continue;
+    if (+c <= 0 || +s < 0 || +s > 100) { bad = true; continue; }
+    sc += +c;
+    sp += +c * (isG() ? points(+s) : +s);
+  }
+  let dc = +D().done || 0, cur = D().cur;
+  if (cur === undefined || cur === "" || dc <= 0) dc = 0;
+  else if (+cur < 0 || +cur > S().max) { bad = true; dc = 0; }
+  return { sc, sp, bad, credits: dc + sc, total: dc * (+cur || 0) + sp };
 }
-function calc(){
- const t=totals(),nm=S().name;
- let h=t.bad?"<p>⚠️ Some values are out of range and were ignored.</p>":"";
- if(t.credits){
-  const cum=t.total/t.credits;
-  h+=`<div class="big">${cum.toFixed(2)}</div><div>Cumulative ${nm}: <b>${classOf(cum)}</b></div>`;
-  if(t.sc)h+=`<div class="mut">This semester: ${(t.sp/t.sc).toFixed(2)} over ${t.sc} credits</div>`;
- }else h+='<div class="mut">Enter your scores to see your result.</div>';
- $("out").innerHTML=h;plan(t);save();
+
+function calc() {
+  const t = totals(), nm = S().name;
+  $("warnBox").innerHTML = t.bad ? `<div class="warn">⚠️ Some values are out of range and were ignored.</div>` : "";
+  $("heroLabel").textContent = "Cumulative " + nm;
+  if (t.credits) {
+    const cum = t.total / t.credits;
+    $("heroScore").textContent = cum.toFixed(2);
+    $("heroClass").textContent = classOf(cum);
+    $("heroSub").textContent = t.sc
+      ? `This semester: ${(t.sp / t.sc).toFixed(2)} across ${t.sc} credits`
+      : `Based on ${t.credits} completed credits`;
+    $("semSummary").textContent = t.sc ? `${t.sc} cr` : "";
+    $("heroBar").style.width = Math.min(100, Math.max(0, (cum / S().max) * 100)) + "%";
+  } else {
+    $("heroScore").textContent = "--";
+    $("heroClass").textContent = "Enter scores";
+    $("heroSub").textContent = "Add your current " + nm + " or this semester's courses below.";
+    $("semSummary").textContent = "";
+    $("heroBar").style.width = "0%";
+  }
+  plan(t);
+  save();
 }
-function plan(t){
- const n=Math.floor(+st.n),cr=+st.cr,[name,goal]=cuts()[$("target").value];
- const out=m=>$("plan").innerHTML=m;
- if(!(n>0&&cr>0))return out("Enter the courses left and credits per course.");
- const A=isG()?+$("pa").value:+st.sa, B=isG()?+$("pb").value:+st.sb;
- if(!(A>B&&A<=S().max&&B>=0))return out("An A must be worth more than a B, within your school's maximum.");
- const rem=n*cr, need=(goal*(t.credits+rem)-t.total)/rem;
- const head=`<p>To finish with <b>${name}</b> you need an average of <b>${Math.max(0,need).toFixed(2)}</b> in your last ${n} courses.</p>`;
- if(need>A+1e-9){
-  const best=(t.total+rem*A)/(t.credits+rem);
-  return out(head+`<p>Even all As would give ${best.toFixed(2)} (${classOf(best)}).${!isG()?" Scores higher than your usual A could still change this.":S().max>A?" Grades above A could still change this.":""}</p>`);
- }
- if(need<=B+1e-9)return out(head+`<div class="big">All Bs is enough</div><div class="mut">0 As needed.</div>`);
- const a=Math.min(n,Math.ceil(n*(need-B)/(A-B)-1e-9));
- out(head+`<div class="big">${a} As + ${n-a} Bs</div><div class="mut">Fewest As, assuming no grade below B and equal credits.</div>`);
+
+function plan(t) {
+  const n = Math.floor(+st.n), cr = +st.cr, [name, goal] = cuts()[$("target").value];
+  const out = m => $("plan").innerHTML = m;
+  if (!(n > 0 && cr > 0)) return out(`<div class="plan-mut">Enter the courses left and credits per course.</div>`);
+  const A = isG() ? +$("pa").value : +st.sa, B = isG() ? +$("pb").value : +st.sb;
+  if (!(A > B && A <= S().max && B >= 0)) return out(`<div class="plan-mut">An A must be worth more than a B, within your school's maximum.</div>`);
+  const rem = n * cr, need = (goal * (t.credits + rem) - t.total) / rem;
+  const head = `<p class="plan-text">To finish with <b>${name}</b>, average <b>${Math.max(0, need).toFixed(2)}</b> in your last ${n} courses.</p>`;
+  if (need > A + 1e-9) {
+    const best = (t.total + rem * A) / (t.credits + rem);
+    return out(head + `<div class="plan-big">Max: ${best.toFixed(2)}</div><div class="plan-mut">Even all As reaches ${classOf(best)}.</div>`);
+  }
+  if (need <= B + 1e-9) {
+    return out(head + `<div class="plan-big">All Bs is enough</div><div class="plan-mut">0 As needed.</div>`);
+  }
+  const a = Math.min(n, Math.ceil(n * (need - B) / (A - B) - 1e-9));
+  out(head + `<div class="plan-big">${a} As + ${n - a} Bs</div><div class="plan-mut">Fewest As needed (no grade below B, equal credits).</div>`);
 }
-$("sys").onchange=e=>{st.sys=e.target.value;setup()};
-["cur","done"].forEach(k=>$(k).oninput=e=>{D()[k]=e.target.value;calc()});
-["n","cr","sa","sb"].forEach(k=>$(k).oninput=e=>{st[k]=e.target.value;calc()});
-$("target").onchange=e=>{D().target=e.target.value;calc()};
-["pa","pb"].forEach((k,i)=>$(k).oninput=e=>{D()["ab"[i]]=e.target.value;calc()});
-$("scale").oninput=e=>{D().scale=e.target.value;calc()};
-$("add").onclick=()=>{st.rows.push(["",3,""]);drawRows();calc()};
+
+$("sys").onchange = e => { st.sys = e.target.value; setup(); };
+["cur","done"].forEach(k => $(k).oninput = e => { D()[k] = e.target.value; calc(); });
+["n","cr","sa","sb"].forEach(k => $(k).oninput = e => { st[k] = e.target.value; calc(); });
+$("target").onchange = e => { D().target = e.target.value; calc(); };
+["pa","pb"].forEach((k,i) => $(k).oninput = e => { D()["ab"[i]] = e.target.value; calc(); });
+$("scale").oninput = e => { D().scale = e.target.value; calc(); };
+$("add").onclick = () => { st.rows.push(["",3,""]); drawRows(); calc(); };
+
 setup();
-
-if("serviceWorker" in navigator){
- navigator.serviceWorker.register("./sw.js").catch(()=>{});
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
-</script></body></html>
+</script>
+</body>
+</html>
