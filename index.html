@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b6b4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="CGPA Planner">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>CGPA and CWA Planner</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#17201c;--mut:#5d6b64;--line:#d8dfdb;--acc:#0b6b4f}
+@media(prefers-color-scheme:dark){:root{--bg:#101513;--card:#1a211e;--ink:#eaf0ed;--mut:#9aaaa2;--line:#2e3a35;--acc:#4cc39a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px}h1{font-size:1.4rem;margin:4px 0 12px}h2{font-size:1.05rem;margin:0 0 10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:.85rem;color:var(--mut);margin-bottom:8px}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%;min-width:0}
+button{cursor:pointer;color:var(--acc);font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row{display:grid;grid-template-columns:1fr 64px 84px 42px;gap:6px;margin-bottom:6px}
+.big{font-size:2rem;font-weight:700;color:var(--acc)}.mut{color:var(--mut);font-size:.85rem}
+summary{cursor:pointer;font-weight:600}
+</style></head><body><main>
+<h1>CGPA &amp; CWA Planner</h1>
+<section><label>Your university<select id="sys"></select></label><div class="mut" id="note"></div>
+<div class="two"><label><span id="curL"></span><input id="cur" type="number" step="0.01" min="0" inputmode="decimal"></label>
+<label>Credits completed<input id="done" type="number" min="0" inputmode="numeric"></label></div>
+<div class="mut">Leave both empty if this is your first semester.</div></section>
+
+<section><h2>This semester</h2><div class="row mut"><span>Course</span><span>Credits</span><span>Score %</span><span></span></div>
+<div id="rows"></div><button id="add">+ Add course</button></section>
+
+<section aria-live="polite"><h2>Your result</h2><div id="out"></div></section>
+
+<section><h2>How many As and Bs do I need?</h2>
+<label>Class I want<select id="target"></select></label>
+<div class="two"><label>Courses left (after those above)<input id="n" type="number" min="1" value="10" inputmode="numeric"></label>
+<label>Credits per course<input id="cr" type="number" min="1" value="3" inputmode="numeric"></label></div>
+<div class="two" id="expect"><label>Your usual A score<input id="sa" type="number" value="75"></label><label>Your usual B score<input id="sb" type="number" value="65"></label></div>
+<div class="two" id="pts"><label>Points for an A<input id="pa" type="number" step="0.1"></label><label>Points for a B<input id="pb" type="number" step="0.1"></label></div>
+<div id="plan" aria-live="polite"></div></section>
+
+<section><details><summary>Grading rules (edit to match your school)</summary><label id="scaleL" style="margin-top:10px">Grade scale as lowest score:points<input id="scale"></label><div id="cuts" style="margin-top:10px"></div></details></section>
+</main>
+<script>
+const FOUR="80:4, 75:3.5, 70:3, 65:2.5, 60:2, 55:1.5, 50:1";
+const C=(...v)=>["First Class","Second Class Upper","Second Class Lower","Third Class","Pass"].map((n,i)=>[n,v[i]]);
+const W=()=>[["First Class",70],["Second Class Upper",60],["Second Class Lower",50],["Pass",40]];
+const gpa=(label,scale,classes,max=4,a=4,b=3,note="")=>({label,name:"CGPA",max,scale,classes,a,b,note});
+const SYS={
+ ucc:gpa("University of Cape Coast (UCC)",FOUR,C(3.6,3,2.5,2,1)),
+ ug:gpa("University of Ghana (UG)",FOUR+", 45:0.5",C(3.6,3,2,1.5,1),4,4,3,"UG may weight each level differently for the final class. This app weights by credits only."),
+ uew:gpa("University of Education, Winneba (UEW)",FOUR,C(3.5,3,2.5,2,1),4,4,3,"From unofficial guides. Check your handbook."),
+ uds:gpa("University for Development Studies (UDS)","80:5, 70:4.5, 65:4, 60:3.5, 55:3, 50:2.5, 45:2, 40:1.5",C(4.5,3.5,2.5,2,1.5),5,4.5,3.5,"From the 2025 UDS handbook. A+ (80 and above) is worth 5, so it can lower the number of As you need."),
+ knust:{label:"KNUST",name:"CWA",max:100,classes:W()},
+ gpaX:gpa("Other university (CGPA)",FOUR,C(3.6,3,2.5,2,1),4,4,3,"Starting values only. Enter your school's rules under Grading rules below."),
+ cwaX:{label:"Other university (CWA)",name:"CWA",max:100,classes:W(),note:"Starting values only. Set your school's class cut-offs under Grading rules below."}};
+const $=id=>document.getElementById(id);
+const isG=()=>S().name=="CGPA";
+const points=s=>{const hit=String(D().scale??S().scale).split(",").map(p=>p.split(":").map(Number)).filter(p=>p.length==2&&p.every(Number.isFinite)).sort((x,y)=>y[0]-x[0]).find(p=>s>=p[0]);return hit?hit[1]:0};
+let st={sys:"ucc",data:{},rows:[["",3,""],["",3,""],["",3,""]],n:10,cr:3,sa:75,sb:65};
+try{Object.assign(st,JSON.parse(localStorage.getItem("gpa2"))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem("gpa2",JSON.stringify(st))}catch(e){}};
+const S=()=>SYS[st.sys], D=()=>st.data[st.sys]??={};
+const cuts=()=>S().classes.map(([n,v],i)=>[n,D().cuts?.[i]??v]);
+const classOf=v=>(cuts().find(c=>v+1e-9>=c[1])||["Below pass"])[0];
+
+function drawRows(){
+ $("rows").innerHTML="";
+ st.rows.forEach((r,i)=>{
+  const d=document.createElement("div");d.className="row";
+  ["text","number","number"].forEach((t,j)=>{
+   const e=document.createElement("input");e.type=t;e.value=r[j];
+   e.setAttribute("aria-label",["Course","Credits","Score"][j]);
+   if(j)e.inputMode="decimal";
+   e.oninput=()=>{r[j]=e.value;calc()};d.append(e)});
+  const x=document.createElement("button");x.textContent="×";x.setAttribute("aria-label","Remove course");
+  x.onclick=()=>{st.rows.splice(i,1);drawRows();calc()};d.append(x);$("rows").append(d)});
+}
+function setup(){
+ if(!SYS[st.sys])st.sys="ucc";
+ $("sys").innerHTML=Object.entries(SYS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("");
+ $("sys").value=st.sys;
+ $("note").textContent=S().note||"";
+ $("pts").style.display=isG()?"":"none";
+ $("pa").value=D().a??S().a??"";$("pb").value=D().b??S().b??"";
+ $("scaleL").style.display=isG()?"":"none";
+ $("scale").value=D().scale??S().scale??"";
+ $("curL").textContent="Current "+S().name;
+ $("cur").value=D().cur??"";$("done").value=D().done??"";
+ ["n","cr","sa","sb"].forEach(k=>$(k).value=st[k]);
+ $("expect").style.display=isG()?"none":"";
+ $("target").innerHTML=cuts().map((c,i)=>`<option value="${i}">${c[0]}</option>`).join("");
+ $("target").value=Math.min(D().target??0,cuts().length-1);
+ $("cuts").innerHTML="";
+ cuts().forEach(([name,v],i)=>{
+  const l=document.createElement("label");l.textContent=name+" (minimum)";
+  const e=document.createElement("input");e.type="number";e.step="0.01";e.value=v;
+  e.oninput=()=>{(D().cuts??=[])[i]=e.value===""?null:+e.value;calc()};
+  l.append(e);$("cuts").append(l)});
+ drawRows();calc();
+}
+function totals(){
+ let sc=0,sp=0,bad=false;
+ for(const [,c,s] of st.rows){
+  if(s===""||c==="")continue;
+  if(+c<=0||+s<0||+s>100){bad=true;continue}
+  sc+=+c;sp+=+c*(isG()?points(+s):+s)}
+ let dc=+D().done||0, cur=D().cur;
+ if(cur===undefined||cur===""||dc<=0)dc=0;
+ else if(+cur<0||+cur>S().max){bad=true;dc=0}
+ return {sc,sp,bad,credits:dc+sc,total:dc*(+cur||0)+sp};
+}
+function calc(){
+ const t=totals(),nm=S().name;
+ let h=t.bad?"<p>⚠️ Some values are out of range and were ignored.</p>":"";
+ if(t.credits){
+  const cum=t.total/t.credits;
+  h+=`<div class="big">${cum.toFixed(2)}</div><div>Cumulative ${nm}: <b>${classOf(cum)}</b></div>`;
+  if(t.sc)h+=`<div class="mut">This semester: ${(t.sp/t.sc).toFixed(2)} over ${t.sc} credits</div>`;
+ }else h+='<div class="mut">Enter your scores to see your result.</div>';
+ $("out").innerHTML=h;plan(t);save();
+}
+function plan(t){
+ const n=Math.floor(+st.n),cr=+st.cr,[name,goal]=cuts()[$("target").value];
+ const out=m=>$("plan").innerHTML=m;
+ if(!(n>0&&cr>0))return out("Enter the courses left and credits per course.");
+ const A=isG()?+$("pa").value:+st.sa, B=isG()?+$("pb").value:+st.sb;
+ if(!(A>B&&A<=S().max&&B>=0))return out("An A must be worth more than a B, within your school's maximum.");
+ const rem=n*cr, need=(goal*(t.credits+rem)-t.total)/rem;
+ const head=`<p>To finish with <b>${name}</b> you need an average of <b>${Math.max(0,need).toFixed(2)}</b> in your last ${n} courses.</p>`;
+ if(need>A+1e-9){
+  const best=(t.total+rem*A)/(t.credits+rem);
+  return out(head+`<p>Even all As would give ${best.toFixed(2)} (${classOf(best)}).${!isG()?" Scores higher than your usual A could still change this.":S().max>A?" Grades above A could still change this.":""}</p>`);
+ }
+ if(need<=B+1e-9)return out(head+`<div class="big">All Bs is enough</div><div class="mut">0 As needed.</div>`);
+ const a=Math.min(n,Math.ceil(n*(need-B)/(A-B)-1e-9));
+ out(head+`<div class="big">${a} As + ${n-a} Bs</div><div class="mut">Fewest As, assuming no grade below B and equal credits.</div>`);
+}
+$("sys").onchange=e=>{st.sys=e.target.value;setup()};
+["cur","done"].forEach(k=>$(k).oninput=e=>{D()[k]=e.target.value;calc()});
+["n","cr","sa","sb"].forEach(k=>$(k).oninput=e=>{st[k]=e.target.value;calc()});
+$("target").onchange=e=>{D().target=e.target.value;calc()};
+["pa","pb"].forEach((k,i)=>$(k).oninput=e=>{D()["ab"[i]]=e.target.value;calc()});
+$("scale").oninput=e=>{D().scale=e.target.value;calc()};
+$("add").onclick=()=>{st.rows.push(["",3,""]);drawRows();calc()};
+setup();
+
+if("serviceWorker" in navigator){
+ navigator.serviceWorker.register("./sw.js").catch(()=>{});
+}
+</script></body></html>
